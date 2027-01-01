@@ -29,19 +29,20 @@ local function mountGui()
 	shadow.ImageTransparency = 0.45
 	shadow.ScaleType = Enum.ScaleType.Slice
 	shadow.SliceCenter = Rect.new(49, 49, 450, 450)
-	shadow.Size = UDim2.fromOffset(378, 526)
+	shadow.Size = UDim2.fromOffset(378, 536)
 	shadow.Position = UDim2.fromOffset(22, 74)
+	shadow.ZIndex = 1
 	shadow.Parent = screenGui
 
 	local frame = Instance.new("Frame")
 	frame.Name = "MainFrame"
-	frame.Size = UDim2.fromOffset(338, 486)
+	frame.Size = UDim2.fromOffset(338, 496)
 	frame.Position = UDim2.fromOffset(42, 94)
 	frame.BackgroundColor3 = Color3.fromRGB(13, 12, 20)
 	frame.BorderSizePixel = 0
 	frame.Active = true
 	frame.Draggable = true
-	frame.ClipsDescendants = true
+	frame.ZIndex = 2
 	frame.Parent = screenGui
 	addCorner(frame, 16)
 	addStroke(frame, Color3.new(1, 1, 1), 1.4, 0.15, ColorSequence.new({
@@ -54,10 +55,12 @@ local function mountGui()
 		shadow.Position = frame.Position - UDim2.fromOffset(20, 20)
 	end)
 
+	-- Ust Bar
 	local header = Instance.new("Frame")
 	header.Size = UDim2.new(1, 0, 0, 56)
 	header.BackgroundColor3 = Color3.fromRGB(20, 18, 31)
 	header.BorderSizePixel = 0
+	header.ZIndex = 3
 	header.Parent = frame
 	addCorner(header, 16)
 
@@ -66,12 +69,14 @@ local function mountGui()
 	headerFix.Position = UDim2.new(0, 0, 1, -16)
 	headerFix.BackgroundColor3 = Color3.fromRGB(20, 18, 31)
 	headerFix.BorderSizePixel = 0
+	headerFix.ZIndex = 3
 	headerFix.Parent = header
 
 	local accent = Instance.new("Frame")
 	accent.Size = UDim2.new(1, 0, 0, 2)
 	accent.Position = UDim2.new(0, 0, 1, -2)
 	accent.BorderSizePixel = 0
+	accent.ZIndex = 4
 	accent.Parent = header
 	local accGrad = Instance.new("UIGradient")
 	accGrad.Color = ColorSequence.new({
@@ -86,6 +91,7 @@ local function mountGui()
 	badge.Position = UDim2.fromOffset(14, 13)
 	badge.BackgroundColor3 = Color3.fromRGB(48, 28, 96)
 	badge.BorderSizePixel = 0
+	badge.ZIndex = 4
 	badge.Parent = header
 	addCorner(badge, 9)
 	addStroke(badge, Color3.fromRGB(165, 105, 255), 1, 0.35)
@@ -97,6 +103,7 @@ local function mountGui()
 	badgeTxt.TextColor3 = Color3.fromRGB(240, 230, 255)
 	badgeTxt.Font = Enum.Font.GothamBlack
 	badgeTxt.TextSize = 15
+	badgeTxt.ZIndex = 5
 	badgeTxt.Parent = badge
 
 	local title = Instance.new("TextLabel")
@@ -108,6 +115,7 @@ local function mountGui()
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Font = Enum.Font.GothamBlack
 	title.TextSize = 16
+	title.ZIndex = 4
 	title.Parent = header
 
 	local verTag = Instance.new("TextLabel")
@@ -118,6 +126,7 @@ local function mountGui()
 	verTag.TextColor3 = Color3.fromRGB(175, 150, 255)
 	verTag.Font = Enum.Font.GothamBold
 	verTag.TextSize = 10
+	verTag.ZIndex = 4
 	verTag.Parent = header
 	addCorner(verTag, 6)
 
@@ -130,6 +139,7 @@ local function mountGui()
 	sub.TextXAlignment = Enum.TextXAlignment.Left
 	sub.Font = Enum.Font.Gotham
 	sub.TextSize = 10
+	sub.ZIndex = 4
 	sub.Parent = header
 
 	local hideBtn = Instance.new("TextButton")
@@ -141,15 +151,18 @@ local function mountGui()
 	hideBtn.Font = Enum.Font.GothamBold
 	hideBtn.TextSize = 17
 	hideBtn.BorderSizePixel = 0
+	hideBtn.ZIndex = 5
 	hideBtn.Parent = header
 	addCorner(hideBtn, 9)
 	addStroke(hideBtn, Color3.fromRGB(255, 255, 255), 1, 0.86)
 
+	-- Sekme Bar
 	local tabBar = Instance.new("Frame")
 	tabBar.Size = UDim2.new(1, -20, 0, 34)
 	tabBar.Position = UDim2.fromOffset(10, 65)
 	tabBar.BackgroundColor3 = Color3.fromRGB(20, 18, 30)
 	tabBar.BorderSizePixel = 0
+	tabBar.ZIndex = 3
 	tabBar.Parent = frame
 	addCorner(tabBar, 10)
 	addStroke(tabBar, Color3.fromRGB(255, 255, 255), 1, 0.92)
@@ -174,14 +187,16 @@ local function mountGui()
 	local function createPage(name)
 		local p = Instance.new("ScrollingFrame")
 		p.Name = name
-		p.Size = UDim2.new(1, -20, 0, 336)
+		p.Size = UDim2.fromOffset(318, 348)
 		p.Position = UDim2.fromOffset(10, 108)
 		p.BackgroundTransparency = 1
 		p.BorderSizePixel = 0
 		p.ScrollBarThickness = 4
 		p.ScrollBarImageColor3 = Color3.fromRGB(145, 90, 255)
-		p.CanvasSize = UDim2.new(0, 0, 0, 0)
+		p.CanvasSize = UDim2.fromOffset(0, 620)
+		p.ScrollingDirection = Enum.ScrollingDirection.Y
 		p.ClipsDescendants = true
+		p.ZIndex = 4
 		p.Visible = false
 		p.Parent = frame
 
@@ -191,11 +206,12 @@ local function mountGui()
 		l.Parent = p
 
 		local pad = Instance.new("UIPadding")
-		pad.PaddingBottom = UDim.new(0, 10)
+		pad.PaddingTop = UDim.new(0, 2)
+		pad.PaddingBottom = UDim.new(0, 14)
 		pad.Parent = p
 
 		l:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-			p.CanvasSize = UDim2.new(0, 0, 0, l.AbsoluteContentSize.Y + 14)
+			p.CanvasSize = UDim2.fromOffset(0, math.max(l.AbsoluteContentSize.Y + 20, 348))
 		end)
 
 		pages[name] = p
@@ -221,6 +237,7 @@ local function mountGui()
 		tb.Font = Enum.Font.GothamBold
 		tb.TextSize = 11
 		tb.BorderSizePixel = 0
+		tb.ZIndex = 5
 		tb.Parent = tabBar
 		addCorner(tb, 7)
 		tabButtons[tName] = tb
@@ -238,13 +255,14 @@ local function mountGui()
 		local p = pages[pageName]
 		local lbl = Instance.new("TextLabel")
 		lbl.LayoutOrder = nextOrder(pageName)
-		lbl.Size = UDim2.new(1, -6, 0, 18)
+		lbl.Size = UDim2.fromOffset(308, 18)
 		lbl.BackgroundTransparency = 1
 		lbl.Text = string.upper(text)
 		lbl.TextColor3 = Color3.fromRGB(150, 138, 200)
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.Font = Enum.Font.GothamBold
 		lbl.TextSize = 10
+		lbl.ZIndex = 5
 		lbl.Parent = p
 	end
 
@@ -252,11 +270,12 @@ local function mountGui()
 		local p = pages[pageName]
 		local row = Instance.new("TextButton")
 		row.LayoutOrder = nextOrder(pageName)
-		row.Size = UDim2.new(1, -6, 0, 48)
+		row.Size = UDim2.fromOffset(308, 48)
 		row.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
 		row.BorderSizePixel = 0
 		row.Text = ""
 		row.AutoButtonColor = false
+		row.ZIndex = 5
 		row.Parent = p
 		addCorner(row, 11)
 		local stroke = addStroke(row, Color3.fromRGB(255, 255, 255), 1, 0.92)
@@ -270,6 +289,7 @@ local function mountGui()
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.Font = Enum.Font.GothamBold
 		lbl.TextSize = 12
+		lbl.ZIndex = 6
 		lbl.Parent = row
 
 		local subLbl = Instance.new("TextLabel")
@@ -281,12 +301,14 @@ local function mountGui()
 		subLbl.TextXAlignment = Enum.TextXAlignment.Left
 		subLbl.Font = Enum.Font.Gotham
 		subLbl.TextSize = 10
+		subLbl.ZIndex = 6
 		subLbl.Parent = row
 
 		local track = Instance.new("Frame")
 		track.Size = UDim2.fromOffset(46, 24)
 		track.Position = UDim2.new(1, -58, 0.5, -12)
 		track.BorderSizePixel = 0
+		track.ZIndex = 6
 		track.Parent = row
 		addCorner(track, 99)
 
@@ -295,6 +317,7 @@ local function mountGui()
 		knob.Position = UDim2.fromOffset(3, 3)
 		knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		knob.BorderSizePixel = 0
+		knob.ZIndex = 7
 		knob.Parent = track
 		addCorner(knob, 99)
 
@@ -338,13 +361,14 @@ local function mountGui()
 		local p = pages[pageName]
 		local btn = Instance.new("TextButton")
 		btn.LayoutOrder = nextOrder(pageName)
-		btn.Size = UDim2.new(1, -6, 0, 38)
+		btn.Size = UDim2.fromOffset(308, 38)
 		btn.BorderSizePixel = 0
 		btn.BackgroundColor3 = accentBtn and Color3.fromRGB(78, 42, 165) or Color3.fromRGB(31, 29, 46)
 		btn.TextColor3 = Color3.fromRGB(246, 244, 255)
 		btn.Text = label
 		btn.Font = Enum.Font.GothamBold
 		btn.TextSize = 12
+		btn.ZIndex = 5
 		btn.Parent = p
 		addCorner(btn, 10)
 		addStroke(btn, accentBtn and Color3.fromRGB(165, 105, 255) or Color3.fromRGB(255, 255, 255), 1, accentBtn and 0.45 or 0.88)
@@ -355,9 +379,10 @@ local function mountGui()
 		local p = pages[pageName]
 		local box = Instance.new("Frame")
 		box.LayoutOrder = nextOrder(pageName)
-		box.Size = UDim2.new(1, -6, 0, 46)
+		box.Size = UDim2.fromOffset(308, 46)
 		box.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
 		box.BorderSizePixel = 0
+		box.ZIndex = 5
 		box.Parent = p
 		addCorner(box, 11)
 		addStroke(box, Color3.fromRGB(255, 255, 255), 1, 0.92)
@@ -371,6 +396,7 @@ local function mountGui()
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.Font = Enum.Font.GothamMedium
 		lbl.TextSize = 12
+		lbl.ZIndex = 6
 		lbl.Parent = box
 
 		local valLbl = Instance.new("TextLabel")
@@ -380,6 +406,7 @@ local function mountGui()
 		valLbl.TextColor3 = Color3.fromRGB(185, 160, 255)
 		valLbl.Font = Enum.Font.GothamBold
 		valLbl.TextSize = 11
+		valLbl.ZIndex = 6
 		valLbl.Parent = box
 		addCorner(valLbl, 7)
 
@@ -398,6 +425,7 @@ local function mountGui()
 			b.Font = Enum.Font.GothamBold
 			b.TextSize = 14
 			b.BorderSizePixel = 0
+			b.ZIndex = 7
 			b.Parent = box
 			addCorner(b, 7)
 			b.MouseButton1Click:Connect(function()
@@ -437,9 +465,10 @@ local function mountGui()
 	addSection("ESP Color")
 	local paletteRow = Instance.new("Frame")
 	paletteRow.LayoutOrder = nextOrder("Visuals")
-	paletteRow.Size = UDim2.new(1, -6, 0, 42)
+	paletteRow.Size = UDim2.fromOffset(308, 42)
 	paletteRow.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
 	paletteRow.BorderSizePixel = 0
+	paletteRow.ZIndex = 5
 	paletteRow.Parent = pages.Visuals
 	addCorner(paletteRow, 11)
 	addStroke(paletteRow, Color3.fromRGB(255, 255, 255), 1, 0.92)
@@ -458,6 +487,7 @@ local function mountGui()
 		sb.BackgroundColor3 = col
 		sb.Text = ""
 		sb.BorderSizePixel = 0
+		sb.ZIndex = 6
 		sb.Parent = paletteRow
 		addCorner(sb, 7)
 		sb.MouseButton1Click:Connect(function()
@@ -493,6 +523,7 @@ local function mountGui()
 	footer.Position = UDim2.new(0, 10, 1, -34)
 	footer.BackgroundColor3 = Color3.fromRGB(19, 17, 29)
 	footer.BorderSizePixel = 0
+	footer.ZIndex = 4
 	footer.Parent = frame
 	addCorner(footer, 8)
 
@@ -505,6 +536,7 @@ local function mountGui()
 	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
 	statusLbl.Font = Enum.Font.Gotham
 	statusLbl.TextSize = 10
+	statusLbl.ZIndex = 5
 	statusLbl.Parent = footer
 
 	local toast = Instance.new("TextLabel")
@@ -514,6 +546,7 @@ local function mountGui()
 	toast.TextColor3 = Color3.fromRGB(245, 240, 255)
 	toast.Font = Enum.Font.GothamBold
 	toast.TextSize = 11
+	toast.ZIndex = 20
 	toast.Parent = screenGui
 	addCorner(toast, 9)
 	addStroke(toast, Color3.fromRGB(155, 95, 255), 1, 0.35)
@@ -551,7 +584,7 @@ local function mountGui()
 			hideBtn.Text = "+"
 		else
 			switchTab("Main")
-			frame.Size = UDim2.fromOffset(338, 486)
+			frame.Size = UDim2.fromOffset(338, 496)
 			hideBtn.Text = "-"
 		end
 	end)
