@@ -1,432 +1,3 @@
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local player = Players.LocalPlayer
-if not player then
-	repeat task.wait() until Players.LocalPlayer
-	player = Players.LocalPlayer
-end
-
--- ================= CONFIG (HEPSI KAPALI BASLAR) =================
-local Config = {
-	ESP = false,
-	ESPColor = Color3.fromRGB(145, 90, 255),
-	NoRecoil = false,
-	NoSpread = false,
-	MaxRange = false,
-	RapidFire = false,
-	FireRateMultiplier = 2,
-	InfiniteAmmo = false,
-	AmmoValue = 999,
-	Debug = false
-}
--- ================= CONFIG END =================
-
-local state = {
-	character = nil,
-	humanoid = nil,
-	currentTool = nil,
-	ammoAttrName = nil,
-	toolAmmoAttrName = nil,
-	remotes = {},
-	toolConns = {},
-	espMap = {},
-	cachedModules = {},
-	originals = {},
-	lastConfigSig = "",
-	statusUpdater = nil,
-	toastFn = nil
-}
-
-local function getConfigSig()
-	return table.concat({
-		tostring(Config.NoRecoil),
-		tostring(Config.NoSpread),
-		tostring(Config.MaxRange),
-		tostring(Config.RapidFire),
-		tostring(Config.InfiniteAmmo),
-		tostring(Config.FireRateMultiplier),
-		tostring(Config.AmmoValue)
-	}, "|")
-end
-
-local function notify(msg)
-	if state.toastFn then
-		pcall(state.toastFn, tostring(msg))
-	end
-end
-
-local function log(msg)
-	if Config.Debug then
-		print("[rvgx hub] " .. tostring(msg))
-	end
-end
-
-local function safeCall(fn, ...)
-	local ok, err = pcall(fn, ...)
-	if not ok then
-		log("ERR: " .. tostring(err))
-	end
-	return ok
-end
-
-local function clearESP()
-	for plr, h in pairs(state.espMap) do
-		pcall(function()
-			if h then h:Destroy() end
-		end)
-		state.espMap[plr] = nil
-	end
-end
-
-local function discoverRemotes()
-	table.clear(state.remotes)
-	pcall(function()
-		for _, obj in ipairs(game:GetDescendants()) do
-			if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
-				table.insert(state.remotes, obj)
-			end
-		end
-	end)
-	log("Remotes scanned: " .. tostring(#state.remotes))
-end
-
-local function discoverConfigModules()
-	table.clear(state.cachedModules)
-
-	local configs = ReplicatedStorage:FindFirstChild("Configs")
-	local toolsFolder = configs and configs:FindFirstChild("Tools")
-	local gunsFolder = toolsFolder and toolsFolder:FindFirstChild("Guns")
-	local meleesFolder = toolsFolder and toolsFolder:FindFirstChild("Melees")
-
-	local function collect(folder)
-		if not folder then return end
-		for _, obj in ipairs(folder:GetDescendants()) do
-			if obj:IsA("ModuleScript") then
-				table.insert(state.cachedModules, obj)
-			end
-		end
-	end
-
-	collect(gunsFolder)
-	collect(meleesFolder)
-	log("Modules collected: " .. tostring(#state.cachedModules))
-end
-
-local function discoverAmmoAttributes()
-	state.ammoAttrName = nil
-	state.toolAmmoAttrName = nil
-
-	if state.character then
-		pcall(function()
-			for attr in pairs(state.character:GetAttributes()) do
-				local lower = attr:lower()
-				if lower:match("ammo") or lower:match("bullet") or lower:match("mag") or lower:match("clip") then
-					state.ammoAttrName = attr
-					break
-				end
-			end
-		end)
-	end
-
-	local tool = state.currentTool
-	if tool then
-		pcall(function()
-			for attr in pairs(tool:GetAttributes()) do
-				local lower = attr:lower()
-				if lower:match("ammo") or lower:match("bullet") or lower:match("mag") or lower:match("clip") then
-					state.toolAmmoAttrName = attr
-					break
-				end
-			end
-		end)
-	end
-end
-
-local function bindToolListeners(char)
-	for _, conn in ipairs(state.toolConns) do
-		pcall(function() conn:Disconnect() end)
-	end
-	table.clear(state.toolConns)
-
-	local function refresh()
-		local tool = char:FindFirstChildOfClass("Tool")
-		if tool ~= state.currentTool then
-			state.currentTool = tool
-			if tool then
-				log("Tool equipped: " .. tool.Name)
-			end
-			discoverAmmoAttributes()
-			state.lastConfigSig = ""
-		end
-	end
-
-	table.insert(state.toolConns, char.ChildAdded:Connect(function(child)
-		if child:IsA("Tool") then refresh() end
-	end))
-	table.insert(state.toolConns, char.ChildRemoved:Connect(function(child)
-		if child:IsA("Tool") then refresh() end
-	end))
-
-	refresh()
-end
-
-local function syncCharacter()
-	local char = player.Character
-	if not char then
-		state.character = nil
-		state.humanoid = nil
-		state.currentTool = nil
-		return false
-	end
-
-	state.character = char
-	state.humanoid = char:FindFirstChildOfClass("Humanoid")
-	bindToolListeners(char)
-	return state.humanoid ~= nil
-end
-
-player.CharacterAdded:Connect(function()
-	task.wait(0.5)
-	syncCharacter()
-	discoverRemotes()
-	discoverConfigModules()
-	state.lastConfigSig = ""
-end)
-
-Players.PlayerRemoving:Connect(function(plr)
-	if state.espMap[plr] then
-		pcall(function() state.espMap[plr]:Destroy() end)
-		state.espMap[plr] = nil
-	end
-end)
-
-task.spawn(function()
-	syncCharacter()
-	discoverRemotes()
-	discoverConfigModules()
-end)
-
-local function saveOriginal(modKey, path, value)
-	state.originals[modKey] = state.originals[modKey] or {}
-	if state.originals[modKey][path] == nil then
-		state.originals[modKey][path] = value
-	end
-end
-
-local function setZeroValue(tbl, key, modKey, path)
-	if type(tbl) ~= "table" or table.isfrozen(tbl) then return end
-	local cur = tbl[key]
-	if typeof(cur) == "Vector3" then
-		saveOriginal(modKey, path, cur)
-		if cur ~= Vector3.zero then
-			pcall(function() tbl[key] = Vector3.zero end)
-		end
-	elseif type(cur) == "number" then
-		saveOriginal(modKey, path, cur)
-		if cur ~= 0 then
-			pcall(function() tbl[key] = 0 end)
-		end
-	end
-end
-
-local function applyModuleTableMods(modKey, data)
-	if type(data) ~= "table" then return end
-
-	local recoilTbl = data.recoilable
-	if type(recoilTbl) == "table" and not table.isfrozen(recoilTbl) then
-		if Config.NoRecoil then
-			setZeroValue(recoilTbl, "min", modKey, "recoilable.min")
-			setZeroValue(recoilTbl, "max", modKey, "recoilable.max")
-			if type(recoilTbl.value) == "number" then
-				saveOriginal(modKey, "recoilable.value", recoilTbl.value)
-				if recoilTbl.value ~= 0 then
-					pcall(function() recoilTbl.value = 0 end)
-				end
-			end
-		elseif state.originals[modKey] then
-			for _, k in ipairs({"min", "max", "value"}) do
-				local orig = state.originals[modKey]["recoilable." .. k]
-				if orig ~= nil then
-					pcall(function() recoilTbl[k] = orig end)
-				end
-			end
-		end
-	end
-
-	local reloadTbl = data.reloadable
-	if type(reloadTbl) == "table" and not table.isfrozen(reloadTbl) then
-		if Config.InfiniteAmmo and type(reloadTbl.ammo) == "number" then
-			saveOriginal(modKey, "reloadable.ammo", reloadTbl.ammo)
-			if reloadTbl.ammo < Config.AmmoValue then
-				pcall(function() reloadTbl.ammo = Config.AmmoValue end)
-			end
-		elseif not Config.InfiniteAmmo and state.originals[modKey] then
-			local origAmmo = state.originals[modKey]["reloadable.ammo"]
-			if origAmmo ~= nil then
-				pcall(function() reloadTbl.ammo = origAmmo end)
-			end
-		end
-	end
-
-	local shootTbl = data.shootable
-	if type(shootTbl) == "table" and not table.isfrozen(shootTbl) then
-		if Config.NoSpread then
-			setZeroValue(shootTbl, "spread", modKey, "shootable.spread")
-		elseif state.originals[modKey] and state.originals[modKey]["shootable.spread"] ~= nil then
-			pcall(function() shootTbl.spread = state.originals[modKey]["shootable.spread"] end)
-		end
-
-		if Config.MaxRange and type(shootTbl.range) == "number" then
-			saveOriginal(modKey, "shootable.range", shootTbl.range)
-			local targetRange = math.clamp(shootTbl.range * 2, shootTbl.range, 1500)
-			if shootTbl.range < targetRange then
-				pcall(function() shootTbl.range = targetRange end)
-			end
-		elseif not Config.MaxRange and state.originals[modKey] and state.originals[modKey]["shootable.range"] ~= nil then
-			pcall(function() shootTbl.range = state.originals[modKey]["shootable.range"] end)
-		end
-
-		if Config.RapidFire and type(shootTbl.rate) == "number" then
-			saveOriginal(modKey, "shootable.rate", shootTbl.rate)
-			local targetRate = math.max(shootTbl.rate / Config.FireRateMultiplier, 0.04)
-			if shootTbl.rate > targetRate then
-				pcall(function() shootTbl.rate = targetRate end)
-			end
-		elseif not Config.RapidFire and state.originals[modKey] and state.originals[modKey]["shootable.rate"] ~= nil then
-			pcall(function() shootTbl.rate = state.originals[modKey]["shootable.rate"] end)
-		end
-	end
-end
-
-local function applyAllWeaponMods(force)
-	local sig = getConfigSig()
-	if not force and sig == state.lastConfigSig then
-		return
-	end
-	state.lastConfigSig = sig
-
-	local anyBallistics = Config.NoRecoil or Config.NoSpread or Config.MaxRange or Config.RapidFire or Config.InfiniteAmmo
-	local hasAnyOrig = next(state.originals) ~= nil
-	if not anyBallistics and not hasAnyOrig then return end
-
-	for _, mod in ipairs(state.cachedModules) do
-		if mod and mod.Parent then
-			local ok, data = pcall(require, mod)
-			if ok and type(data) == "table" then
-				pcall(applyModuleTableMods, mod:GetFullName(), data)
-			end
-		end
-	end
-end
-
-local function applyAmmoMod()
-	if not Config.InfiniteAmmo then return end
-
-	if state.ammoAttrName and state.character then
-		local cur = state.character:GetAttribute(state.ammoAttrName)
-		if typeof(cur) == "number" and cur < 999999 then
-			pcall(function() state.character:SetAttribute(state.ammoAttrName, 999999) end)
-		end
-	end
-
-	if state.toolAmmoAttrName and state.currentTool then
-		local cur = state.currentTool:GetAttribute(state.toolAmmoAttrName)
-		if typeof(cur) == "number" and cur < 999999 then
-			pcall(function() state.currentTool:SetAttribute(state.toolAmmoAttrName, 999999) end)
-		end
-	end
-end
-
-local function tryManualFire()
-	local tool = state.currentTool
-	if not tool then
-		notify("Elde silah yok")
-		log("Test Fire: no tool equipped")
-		return
-	end
-
-	for _, remote in ipairs(state.remotes) do
-		if remote and remote.Parent and remote:IsA("RemoteEvent") then
-			local name = remote.Name:lower()
-			if name:match("fire") or name:match("shoot") or name:match("attack") or name:match("trigger") then
-				local ok = pcall(function() remote:FireServer() end)
-				notify("Test Fire: " .. remote.Name)
-				log("Fired remote: " .. remote:GetFullName() .. " ok=" .. tostring(ok))
-				return
-			end
-		end
-	end
-	notify("Uygun RemoteEvent bulunamadi")
-	log("Test Fire: no matching RemoteEvent")
-end
-
-local function updateESP()
-	if not Config.ESP then
-		if next(state.espMap) then clearESP() end
-		return
-	end
-
-	local active = {}
-	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= player then
-			active[other] = true
-			local char = other.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if char and hum and hum.Health > 0 then
-				local h = state.espMap[other]
-				if not h or not h.Parent then
-					h = Instance.new("Highlight")
-					h.Name = "rvgx_ESP"
-					h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-					h.FillTransparency = 0.62
-					h.OutlineTransparency = 0.15
-					h.Parent = char
-					state.espMap[other] = h
-				end
-				h.Adornee = char
-				h.FillColor = Config.ESPColor
-				h.OutlineColor = Config.ESPColor
-			elseif state.espMap[other] then
-				pcall(function() state.espMap[other]:Destroy() end)
-				state.espMap[other] = nil
-			end
-		end
-	end
-
-	for cached in pairs(state.espMap) do
-		if not active[cached] then
-			pcall(function() state.espMap[cached]:Destroy() end)
-			state.espMap[cached] = nil
-		end
-	end
-end
-
-local function addCorner(parent, radius)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
-local function addStroke(parent, color, thickness, transparency, gradientColors)
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = thickness or 1
-	s.Transparency = transparency or 0
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-	if gradientColors then
-		local g = Instance.new("UIGradient")
-		g.Color = gradientColors
-		g.Rotation = 35
-		g.Parent = s
-	end
-	return s
-end
-
 local function mountGui()
 	local parent = nil
 	pcall(function() if gethui then parent = gethui() end end)
@@ -450,7 +21,6 @@ local function mountGui()
 		return
 	end
 
-	-- Golge katmani
 	local shadow = Instance.new("ImageLabel")
 	shadow.Name = "Shadow"
 	shadow.BackgroundTransparency = 1
@@ -463,7 +33,6 @@ local function mountGui()
 	shadow.Position = UDim2.fromOffset(22, 74)
 	shadow.Parent = screenGui
 
-	-- Ana pencere
 	local frame = Instance.new("Frame")
 	frame.Name = "MainFrame"
 	frame.Size = UDim2.fromOffset(338, 486)
@@ -472,6 +41,7 @@ local function mountGui()
 	frame.BorderSizePixel = 0
 	frame.Active = true
 	frame.Draggable = true
+	frame.ClipsDescendants = true
 	frame.Parent = screenGui
 	addCorner(frame, 16)
 	addStroke(frame, Color3.new(1, 1, 1), 1.4, 0.15, ColorSequence.new({
@@ -484,7 +54,6 @@ local function mountGui()
 		shadow.Position = frame.Position - UDim2.fromOffset(20, 20)
 	end)
 
-	-- Ust Bar
 	local header = Instance.new("Frame")
 	header.Size = UDim2.new(1, 0, 0, 56)
 	header.BackgroundColor3 = Color3.fromRGB(20, 18, 31)
@@ -576,7 +145,6 @@ local function mountGui()
 	addCorner(hideBtn, 9)
 	addStroke(hideBtn, Color3.fromRGB(255, 255, 255), 1, 0.86)
 
-	-- Sekme Bar
 	local tabBar = Instance.new("Frame")
 	tabBar.Size = UDim2.new(1, -20, 0, 34)
 	tabBar.Position = UDim2.fromOffset(10, 65)
@@ -600,18 +168,20 @@ local function mountGui()
 
 	local pages = {}
 	local tabButtons = {}
+	local switchRefreshers = {}
+	local stepperRefreshers = {}
 
 	local function createPage(name)
 		local p = Instance.new("ScrollingFrame")
 		p.Name = name
-		p.Size = UDim2.new(1, -20, 1, -142)
-		p.Position = UDim2.fromOffset(10, 106)
+		p.Size = UDim2.new(1, -20, 0, 336)
+		p.Position = UDim2.fromOffset(10, 108)
 		p.BackgroundTransparency = 1
 		p.BorderSizePixel = 0
-		p.ScrollBarThickness = 3
+		p.ScrollBarThickness = 4
 		p.ScrollBarImageColor3 = Color3.fromRGB(145, 90, 255)
 		p.CanvasSize = UDim2.new(0, 0, 0, 0)
-		p.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		p.ClipsDescendants = true
 		p.Visible = false
 		p.Parent = frame
 
@@ -621,8 +191,12 @@ local function mountGui()
 		l.Parent = p
 
 		local pad = Instance.new("UIPadding")
-		pad.PaddingBottom = UDim.new(0, 8)
+		pad.PaddingBottom = UDim.new(0, 10)
 		pad.Parent = p
+
+		l:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			p.CanvasSize = UDim2.new(0, 0, 0, l.AbsoluteContentSize.Y + 14)
+		end)
 
 		pages[name] = p
 		return p
@@ -664,7 +238,7 @@ local function mountGui()
 		local p = pages[pageName]
 		local lbl = Instance.new("TextLabel")
 		lbl.LayoutOrder = nextOrder(pageName)
-		lbl.Size = UDim2.new(1, -2, 0, 18)
+		lbl.Size = UDim2.new(1, -6, 0, 18)
 		lbl.BackgroundTransparency = 1
 		lbl.Text = string.upper(text)
 		lbl.TextColor3 = Color3.fromRGB(150, 138, 200)
@@ -678,7 +252,7 @@ local function mountGui()
 		local p = pages[pageName]
 		local row = Instance.new("TextButton")
 		row.LayoutOrder = nextOrder(pageName)
-		row.Size = UDim2.new(1, -2, 0, 48)
+		row.Size = UDim2.new(1, -6, 0, 48)
 		row.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
 		row.BorderSizePixel = 0
 		row.Text = ""
@@ -741,6 +315,8 @@ local function mountGui()
 			end
 		end
 
+		table.insert(switchRefreshers, refresh)
+
 		row.MouseEnter:Connect(function()
 			if not Config[key] then
 				TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(28, 25, 42)}):Play()
@@ -762,7 +338,7 @@ local function mountGui()
 		local p = pages[pageName]
 		local btn = Instance.new("TextButton")
 		btn.LayoutOrder = nextOrder(pageName)
-		btn.Size = UDim2.new(1, -2, 0, 38)
+		btn.Size = UDim2.new(1, -6, 0, 38)
 		btn.BorderSizePixel = 0
 		btn.BackgroundColor3 = accentBtn and Color3.fromRGB(78, 42, 165) or Color3.fromRGB(31, 29, 46)
 		btn.TextColor3 = Color3.fromRGB(246, 244, 255)
@@ -779,7 +355,7 @@ local function mountGui()
 		local p = pages[pageName]
 		local box = Instance.new("Frame")
 		box.LayoutOrder = nextOrder(pageName)
-		box.Size = UDim2.new(1, -2, 0, 46)
+		box.Size = UDim2.new(1, -6, 0, 46)
 		box.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
 		box.BorderSizePixel = 0
 		box.Parent = p
@@ -807,6 +383,11 @@ local function mountGui()
 		valLbl.Parent = box
 		addCorner(valLbl, 7)
 
+		local function syncVal()
+			valLbl.Text = tostring(Config[key])
+		end
+		table.insert(stepperRefreshers, syncVal)
+
 		local function makeStepBtn(txt, xOff, delta)
 			local b = Instance.new("TextButton")
 			b.Size = UDim2.fromOffset(28, 26)
@@ -821,12 +402,12 @@ local function mountGui()
 			addCorner(b, 7)
 			b.MouseButton1Click:Connect(function()
 				Config[key] = math.clamp(Config[key] + delta, minVal, maxVal)
-				valLbl.Text = tostring(Config[key])
+				syncVal()
 				safeCall(applyAllWeaponMods, true)
 			end)
 		end
 
-		valLbl.Text = tostring(Config[key])
+		syncVal()
 		makeStepBtn("-", -64, -step)
 		makeStepBtn("+", -34, step)
 	end
@@ -856,7 +437,7 @@ local function mountGui()
 	addSection("ESP Color")
 	local paletteRow = Instance.new("Frame")
 	paletteRow.LayoutOrder = nextOrder("Visuals")
-	paletteRow.Size = UDim2.new(1, -2, 0, 42)
+	paletteRow.Size = UDim2.new(1, -6, 0, 42)
 	paletteRow.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
 	paletteRow.BorderSizePixel = 0
 	paletteRow.Parent = pages.Visuals
@@ -873,7 +454,7 @@ local function mountGui()
 	for i, col in ipairs(swatches) do
 		local sb = Instance.new("TextButton")
 		sb.Size = UDim2.fromOffset(48, 26)
-		sb.Position = UDim2.fromOffset(12 + (i - 1) * 60, 8)
+		sb.Position = UDim2.fromOffset(12 + (i - 1) * 58, 8)
 		sb.BackgroundColor3 = col
 		sb.Text = ""
 		sb.BorderSizePixel = 0
@@ -902,11 +483,11 @@ local function mountGui()
 		Config.InfiniteAmmo = false
 		safeCall(clearESP)
 		safeCall(applyAllWeaponMods, true)
-		mountGui()
-		screenGui:Destroy()
+		for _, fn in ipairs(switchRefreshers) do pcall(fn, false) end
+		for _, fn in ipairs(stepperRefreshers) do pcall(fn) end
+		notify("Tum modlar kapatildi")
 	end)
 
-	-- Alt Durum Bari
 	local footer = Instance.new("Frame")
 	footer.Size = UDim2.new(1, -20, 0, 26)
 	footer.Position = UDim2.new(0, 10, 1, -34)
@@ -926,7 +507,6 @@ local function mountGui()
 	statusLbl.TextSize = 10
 	statusLbl.Parent = footer
 
-	-- Toast
 	local toast = Instance.new("TextLabel")
 	toast.Size = UDim2.fromOffset(220, 30)
 	toast.Position = UDim2.new(0.5, -110, 0, -40)
@@ -954,7 +534,7 @@ local function mountGui()
 			if Config[k] then activeCount += 1 end
 		end
 		local toolName = state.currentTool and state.currentTool.Name or "None"
-		statusLbl.Text = string.format("Tool: %s  •  Mods: %d  •  Mods: %d", toolName, #state.cachedModules, activeCount)
+		statusLbl.Text = string.format("Tool: %s  •  Modules: %d  •  Active: %d", toolName, #state.cachedModules, activeCount)
 	end
 
 	switchTab("Main")
@@ -986,22 +566,3 @@ local function mountGui()
 
 	print("[rvgx hub] Loaded -> " .. tostring(screenGui.Parent:GetFullName()))
 end
-
-task.spawn(mountGui)
-
-local lastStatus = 0
-RunService.Heartbeat:Connect(function()
-	if not state.character or not state.humanoid or state.humanoid.Health <= 0 then
-		syncCharacter()
-	end
-
-	safeCall(applyAllWeaponMods, false)
-	safeCall(applyAmmoMod)
-	safeCall(updateESP)
-
-	local now = os.clock()
-	if now - lastStatus >= 0.4 and state.statusUpdater then
-		lastStatus = now
-		safeCall(state.statusUpdater)
-	end
-end)
