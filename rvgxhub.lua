@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
@@ -12,7 +13,7 @@ end
 -- ================= CONFIG (HEPSI KAPALI BASLAR) =================
 local Config = {
 	ESP = false,
-	ESPColor = Color3.fromRGB(0, 255, 127),
+	ESPColor = Color3.fromRGB(138, 79, 255),
 	NoRecoil = false,
 	NoSpread = false,
 	MaxRange = false,
@@ -51,7 +52,7 @@ end
 
 local function log(msg)
 	if Config.Debug then
-		print("[SCP-Full] " .. tostring(msg))
+		print("[rvgx hub] " .. tostring(msg))
 	end
 end
 
@@ -367,7 +368,7 @@ local function updateESP()
 				local h = state.espMap[other]
 				if not h or not h.Parent then
 					h = Instance.new("Highlight")
-					h.Name = "Simple_ESP"
+					h.Name = "rvgx_ESP"
 					h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 					h.FillTransparency = 0.65
 					h.Parent = char
@@ -391,6 +392,22 @@ local function updateESP()
 	end
 end
 
+local function addCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function addStroke(parent, color, thickness, transparency)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness or 1
+	s.Transparency = transparency or 0
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	return s
+end
+
 local function mountGui()
 	local parent = nil
 	pcall(function() if gethui then parent = gethui() end end)
@@ -399,7 +416,7 @@ local function mountGui()
 	end
 
 	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "Simple_ESP_GUI"
+	screenGui.Name = "rvgx_hub_GUI"
 	screenGui.ResetOnSpawn = false
 	screenGui.IgnoreGuiInset = true
 	screenGui.DisplayOrder = 2147483647
@@ -410,121 +427,250 @@ local function mountGui()
 		if pg then screenGui.Parent = pg end
 	end
 	if not screenGui.Parent then
-		warn("[SCP-Full] GUI parent bulunamadi.")
+		warn("[rvgx hub] GUI parent bulunamadi.")
 		return
 	end
 
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(244, 380)
-	frame.Position = UDim2.fromOffset(30, 100)
-	frame.BackgroundColor3 = Color3.fromRGB(18, 17, 26)
+	frame.Size = UDim2.fromOffset(286, 444)
+	frame.Position = UDim2.fromOffset(32, 92)
+	frame.BackgroundColor3 = Color3.fromRGB(15, 14, 22)
 	frame.BorderSizePixel = 0
 	frame.Active = true
 	frame.Draggable = true
 	frame.Parent = screenGui
+	addCorner(frame, 14)
+	addStroke(frame, Color3.fromRGB(115, 58, 235), 1.2, 0.35)
 
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = frame
+	-- Ust Bar
+	local header = Instance.new("Frame")
+	header.Size = UDim2.new(1, 0, 0, 48)
+	header.BackgroundColor3 = Color3.fromRGB(22, 20, 33)
+	header.BorderSizePixel = 0
+	header.Parent = frame
+	addCorner(header, 14)
+
+	local headerFix = Instance.new("Frame")
+	headerFix.Size = UDim2.new(1, 0, 0, 14)
+	headerFix.Position = UDim2.new(0, 0, 1, -14)
+	headerFix.BackgroundColor3 = Color3.fromRGB(22, 20, 33)
+	headerFix.BorderSizePixel = 0
+	headerFix.Parent = header
+
+	local accentLine = Instance.new("Frame")
+	accentLine.Size = UDim2.new(1, 0, 0, 2)
+	accentLine.Position = UDim2.new(0, 0, 1, -2)
+	accentLine.BorderSizePixel = 0
+	accentLine.Parent = header
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 40, 180)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(165, 95, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 180, 255))
+	})
+	grad.Parent = accentLine
+
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(8, 8)
+	dot.Position = UDim2.fromOffset(14, 20)
+	dot.BackgroundColor3 = Color3.fromRGB(145, 90, 255)
+	dot.BorderSizePixel = 0
+	dot.Parent = header
+	addCorner(dot, 99)
 
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, -40, 0, 32)
-	title.Position = UDim2.fromOffset(10, 0)
+	title.Size = UDim2.new(1, -86, 0, 20)
+	title.Position = UDim2.fromOffset(30, 8)
 	title.BackgroundTransparency = 1
-	title.Text = "SCP Panel [RShift]"
-	title.TextColor3 = Color3.fromRGB(240, 240, 255)
+	title.Text = "rvgx hub"
+	title.TextColor3 = Color3.fromRGB(244, 243, 255)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Font = Enum.Font.GothamBold
-	title.TextSize = 13
-	title.Parent = frame
+	title.TextSize = 14
+	title.Parent = header
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, -86, 0, 14)
+	sub.Position = UDim2.fromOffset(30, 27)
+	sub.BackgroundTransparency = 1
+	sub.Text = "RightShift: Toggle"
+	sub.TextColor3 = Color3.fromRGB(145, 140, 175)
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.Font = Enum.Font.Gotham
+	sub.TextSize = 10
+	sub.Parent = header
 
 	local hideBtn = Instance.new("TextButton")
-	hideBtn.Size = UDim2.fromOffset(26, 24)
-	hideBtn.Position = UDim2.new(1, -32, 0, 4)
-	hideBtn.BackgroundColor3 = Color3.fromRGB(45, 42, 65)
+	hideBtn.Size = UDim2.fromOffset(28, 28)
+	hideBtn.Position = UDim2.new(1, -40, 0, 10)
+	hideBtn.BackgroundColor3 = Color3.fromRGB(36, 33, 52)
 	hideBtn.Text = "-"
-	hideBtn.TextColor3 = Color3.new(1, 1, 1)
+	hideBtn.TextColor3 = Color3.fromRGB(230, 228, 245)
 	hideBtn.Font = Enum.Font.GothamBold
 	hideBtn.TextSize = 16
-	hideBtn.Parent = frame
+	hideBtn.BorderSizePixel = 0
+	hideBtn.Parent = header
+	addCorner(hideBtn, 8)
+	addStroke(hideBtn, Color3.fromRGB(255, 255, 255), 1, 0.88)
 
-	local holder = Instance.new("Frame")
-	holder.Size = UDim2.new(1, -20, 1, -42)
-	holder.Position = UDim2.fromOffset(10, 38)
-	holder.BackgroundTransparency = 1
-	holder.Parent = frame
+	-- Kaydirilabilir Icerik
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Size = UDim2.new(1, -16, 1, -60)
+	scroll.Position = UDim2.fromOffset(8, 54)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 3
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(130, 76, 245)
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.Parent = frame
 
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = holder
+	layout.Padding = UDim.new(0, 7)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroll
 
-	local function makeToggle(label, key, cb)
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, 0, 0, 32)
-		btn.BorderSizePixel = 0
-		btn.Font = Enum.Font.GothamMedium
-		btn.TextSize = 12
-		btn.Parent = holder
+	local pad = Instance.new("UIPadding")
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = scroll
 
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 6)
-		c.Parent = btn
-
-		local function refresh()
-			local on = Config[key]
-			btn.Text = label .. ": " .. (on and "ON" or "OFF")
-			btn.BackgroundColor3 = on and Color3.fromRGB(115, 58, 235) or Color3.fromRGB(34, 32, 48)
-			btn.TextColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(190, 188, 210)
-		end
-
-		btn.MouseButton1Click:Connect(function()
-			Config[key] = not Config[key]
-			refresh()
-			if cb then cb(Config[key]) end
-		end)
-		refresh()
+	local order = 0
+	local function nextOrder()
+		order += 1
+		return order
 	end
 
-	local function makeAction(label, cb)
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, 0, 0, 30)
-		btn.BorderSizePixel = 0
-		btn.BackgroundColor3 = Color3.fromRGB(48, 42, 74)
-		btn.TextColor3 = Color3.new(1, 1, 1)
-		btn.Text = label
-		btn.Font = Enum.Font.GothamMedium
-		btn.TextSize = 12
-		btn.Parent = holder
+	local function makeSection(text)
+		local lbl = Instance.new("TextLabel")
+		lbl.LayoutOrder = nextOrder()
+		lbl.Size = UDim2.new(1, -4, 0, 18)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = string.upper(text)
+		lbl.TextColor3 = Color3.fromRGB(142, 134, 185)
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 10
+		lbl.Parent = scroll
+	end
 
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 6)
-		c.Parent = btn
+	local function makeSwitch(label, desc, key, cb)
+		local row = Instance.new("TextButton")
+		row.LayoutOrder = nextOrder()
+		row.Size = UDim2.new(1, -4, 0, 42)
+		row.BackgroundColor3 = Color3.fromRGB(24, 22, 36)
+		row.BorderSizePixel = 0
+		row.Text = ""
+		row.AutoButtonColor = false
+		row.Parent = scroll
+		addCorner(row, 10)
+		local rowStroke = addStroke(row, Color3.fromRGB(255, 255, 255), 1, 0.92)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -72, 0, 18)
+		lbl.Position = UDim2.fromOffset(12, 5)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = label
+		lbl.TextColor3 = Color3.fromRGB(238, 236, 252)
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Font = Enum.Font.GothamMedium
+		lbl.TextSize = 12
+		lbl.Parent = row
+
+		local subLbl = Instance.new("TextLabel")
+		subLbl.Size = UDim2.new(1, -72, 0, 14)
+		subLbl.Position = UDim2.fromOffset(12, 23)
+		subLbl.BackgroundTransparency = 1
+		subLbl.Text = desc
+		subLbl.TextColor3 = Color3.fromRGB(122, 118, 152)
+		subLbl.TextXAlignment = Enum.TextXAlignment.Left
+		subLbl.Font = Enum.Font.Gotham
+		subLbl.TextSize = 10
+		subLbl.Parent = row
+
+		local track = Instance.new("Frame")
+		track.Size = UDim2.fromOffset(42, 22)
+		track.Position = UDim2.new(1, -54, 0.5, -11)
+		track.BorderSizePixel = 0
+		track.Parent = row
+		addCorner(track, 99)
+
+		local knob = Instance.new("Frame")
+		knob.Size = UDim2.fromOffset(16, 16)
+		knob.Position = UDim2.fromOffset(3, 3)
+		knob.BackgroundColor3 = Color3.fromRGB(250, 250, 255)
+		knob.BorderSizePixel = 0
+		knob.Parent = track
+		addCorner(knob, 99)
+
+		local function refresh(instant)
+			local on = Config[key]
+			local targetPos = on and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
+			local targetTrack = on and Color3.fromRGB(124, 62, 245) or Color3.fromRGB(48, 45, 68)
+			rowStroke.Transparency = on and 0.45 or 0.92
+			row.BackgroundColor3 = on and Color3.fromRGB(30, 25, 48) or Color3.fromRGB(24, 22, 36)
+
+			if instant then
+				knob.Position = targetPos
+				track.BackgroundColor3 = targetTrack
+			else
+				TweenService:Create(knob, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = targetPos}):Play()
+				TweenService:Create(track, TweenInfo.new(0.14), {BackgroundColor3 = targetTrack}):Play()
+			end
+		end
+
+		row.MouseButton1Click:Connect(function()
+			Config[key] = not Config[key]
+			refresh(false)
+			if cb then cb(Config[key]) end
+		end)
+		refresh(true)
+	end
+
+	local function makeAction(label, accent, cb)
+		local btn = Instance.new("TextButton")
+		btn.LayoutOrder = nextOrder()
+		btn.Size = UDim2.new(1, -4, 0, 34)
+		btn.BorderSizePixel = 0
+		btn.BackgroundColor3 = accent and Color3.fromRGB(58, 38, 108) or Color3.fromRGB(32, 30, 48)
+		btn.TextColor3 = Color3.fromRGB(242, 240, 255)
+		btn.Text = label
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 12
+		btn.Parent = scroll
+		addCorner(btn, 9)
+		addStroke(btn, accent and Color3.fromRGB(145, 95, 255) or Color3.fromRGB(255, 255, 255), 1, accent and 0.55 or 0.88)
 
 		btn.MouseButton1Click:Connect(function()
 			safeCall(cb)
 		end)
 	end
 
-	makeToggle("ESP", "ESP", function() safeCall(updateESP) end)
-	makeToggle("No Recoil", "NoRecoil", function() safeCall(applyAllWeaponMods, true) end)
-	makeToggle("No Spread", "NoSpread", function() safeCall(applyAllWeaponMods, true) end)
-	makeToggle("Max Range", "MaxRange", function() safeCall(applyAllWeaponMods, true) end)
-	makeToggle("Rapid Fire", "RapidFire", function() safeCall(applyAllWeaponMods, true) end)
-	makeToggle("Infinite Ammo", "InfiniteAmmo", function() safeCall(applyAllWeaponMods, true) end)
-	makeToggle("Debug Log", "Debug")
-	makeAction("Rescan Tool / Configs", function()
+	makeSection("Visuals")
+	makeSwitch("ESP", "Highlight players through walls", "ESP", function() safeCall(updateESP) end)
+
+	makeSection("Weapons")
+	makeSwitch("No Recoil", "Zero camera & weapon kick", "NoRecoil", function() safeCall(applyAllWeaponMods, true) end)
+	makeSwitch("No Spread", "Tighten shot dispersion", "NoSpread", function() safeCall(applyAllWeaponMods, true) end)
+	makeSwitch("Max Range", "Capped range for tracers", "MaxRange", function() safeCall(applyAllWeaponMods, true) end)
+	makeSwitch("Rapid Fire", "Safe fire-rate boost", "RapidFire", function() safeCall(applyAllWeaponMods, true) end)
+	makeSwitch("Infinite Ammo", "Config & attribute ammo", "InfiniteAmmo", function() safeCall(applyAllWeaponMods, true) end)
+
+	makeSection("Tools")
+	makeSwitch("Debug Log", "Print status to F9 console", "Debug")
+	makeAction("Rescan Tool / Configs", false, function()
 		syncCharacter()
 		discoverRemotes()
 		discoverConfigModules()
 		state.lastConfigSig = ""
 	end)
-	makeAction("Test Fire (Manual)", tryManualFire)
+	makeAction("Test Fire (Manual)", true, tryManualFire)
 
 	local minimized = false
 	hideBtn.MouseButton1Click:Connect(function()
 		minimized = not minimized
-		holder.Visible = not minimized
-		frame.Size = minimized and UDim2.fromOffset(244, 32) or UDim2.fromOffset(244, 380)
+		scroll.Visible = not minimized
+		headerFix.Visible = not minimized
+		frame.Size = minimized and UDim2.fromOffset(286, 48) or UDim2.fromOffset(286, 444)
 		hideBtn.Text = minimized and "+" or "-"
 	end)
 
@@ -534,7 +680,7 @@ local function mountGui()
 		end
 	end)
 
-	print("[SCP-Full] Loaded -> " .. tostring(screenGui.Parent:GetFullName()))
+	print("[rvgx hub] Loaded -> " .. tostring(screenGui.Parent:GetFullName()))
 end
 
 task.spawn(mountGui)
